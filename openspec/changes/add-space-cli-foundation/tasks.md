@@ -20,7 +20,7 @@
 
 ## 5. Integration verification
 
-- [ ] 5.1 Run an end-to-end check in a throwaway directory passed via `--spaces-root`: create two spaces, list them, confirm the labels and metadata file contents; confirm the real `~/workspace/spaces` is untouched (no writes outside the throwaway root).
+- [x] 5.1 Run an end-to-end check in a throwaway directory passed via `--spaces-root`: create two spaces, list them, confirm the labels and metadata file contents; confirm the real `~/workspace/spaces` is untouched (no writes outside the throwaway root).
 
 ## Workflow follow-up
 
