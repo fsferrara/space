@@ -3,7 +3,7 @@
 ## 1. Project scaffolding
 
 - [x] 1.1 Initialize the uv project with `pyproject.toml` declaring the `space` console entry point and the module layout from design.md (`src/space/` with `cli.py`, `paths.py`, `space.py`); verify with `uv run space --help` printing the usage header and the subcommand list.
-- [ ] 1.2 Configure pytest as a dev dependency with a `tests/` directory; verify `uv run pytest` runs successfully.
+- [x] 1.2 Configure pytest as a dev dependency with a `tests/` directory; verify `uv run pytest` runs successfully.
 
 ## 2. Spaces root resolution
 
