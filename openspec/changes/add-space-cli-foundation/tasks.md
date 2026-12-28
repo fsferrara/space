@@ -7,7 +7,7 @@
 
 ## 2. Spaces root resolution
 
-- [ ] 2.1 Implement shared spaces root resolution in `paths.py` with the precedence order `--spaces-root` option, `SPACES_ROOT` environment variable, default `~/workspace/spaces`; verify with unit tests covering all three precedence levels (option wins, env fallback, default).
+- [x] 2.1 Implement shared spaces root resolution in `paths.py` with the precedence order `--spaces-root` option, `SPACES_ROOT` environment variable, default `~/workspace/spaces`; verify with unit tests covering all three precedence levels (option wins, env fallback, default).
 
 ## 3. Space create
 
