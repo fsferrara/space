@@ -35,9 +35,9 @@ def main() -> int:
 
     if args.command == "create":
         return _create(args)
+    if args.command == "list":
+        return _list(args)
 
-    # Remaining subcommands (e.g. 'list', change task 4.1) are wired in
-    # later tasks.
     raise NotImplementedError(f"command '{args.command}' is not implemented yet")
 
 
@@ -55,4 +55,21 @@ def _create(args: argparse.Namespace) -> int:
         return 1
 
     print(target)
+    return 0
+
+
+def _list(args: argparse.Namespace) -> int:
+    """Run the ``space list`` subcommand; returns the process exit code."""
+    try:
+        root = paths.resolve_spaces_root(args.spaces_root)
+        entries = space.list_spaces(root)
+    except OSError as exc:
+        # Expected failures (filesystem problems such as an unreadable root)
+        # produce a one-line message on stderr, never a stack trace.
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    for name, is_managed in entries:
+        label = "managed" if is_managed else "unmanaged"
+        print(f"{name} ({label})")
     return 0

@@ -16,7 +16,7 @@
 
 ## 4. Space list
 
-- [ ] 4.1 Implement `space list` logic: list direct child directories of the spaces root sorted alphabetically, labeled `<name> (managed)` or `<name> (unmanaged)`, ignoring files and hidden directories; a missing spaces root lists nothing and succeeds; verify with unit tests covering the spec scenarios (mixed managed/unmanaged, missing root).
+- [x] 4.1 Implement `space list` logic: list direct child directories of the spaces root sorted alphabetically, labeled `<name> (managed)` or `<name> (unmanaged)`, ignoring files and hidden directories; a missing spaces root lists nothing and succeeds; verify with unit tests covering the spec scenarios (mixed managed/unmanaged, missing root).
 
 ## 5. Integration verification
 
