@@ -1,0 +1,119 @@
+# Space
+
+Space is a tool to organize git worktrees into isolated folders called spaces.
+The idea is to define a structured way to manage git worktrees that is agent agnostic so that different coding agents can share and operate within the same workspace structure seamlessly.
+
+The `space` command has the following subcommands:
+
+```text
+usage: space [-h] {create,clean,delete,list,worktree-add,worktree-remove,worktree-clean,worktree-list,version} ...
+
+Workspace space manager.
+
+positional arguments:
+    create              create an empty space
+    delete              tear a space down: remove its worktrees, then the space directory
+    list                list all spaces under the spaces root
+    worktree-add        add a repository worktree to an existing space
+    worktree-remove     remove a repository worktree from an existing space
+    worktree-clean      detach clean parked worktrees from an existing space
+    worktree-list       list all worktrees in an existing space
+    version             print the CLI version
+
+options:
+  -h, --help            show this help message and exit
+```
+
+## Space Root
+
+All the spaces folders are created under the $SPACES_ROOT folder. When $SPACES_ROOT is not set, it defaults to `~/workspace/spaces`. The `--spaces-root` option can be used to override this location for individual commands.
+
+## Pre-requirements
+
+It requires `git` to be installed since `space` execute git commands at its core.
+
+## Subcommands
+
+To get help with a specific subcommand, use:
+
+```text
+space <subcommand> -h
+```
+
+All subcommands share the following set of options:
+
+```text
+  --spaces-root SPACES_ROOT spaces root directory (default: $SPACES_ROOT)
+```
+
+### Space Create
+
+Create a new space.
+
+```text
+usage: space create [-h] SPACE
+
+options:
+  -h, --help            show this help message and exit
+```
+
+It creates a new space directory under the spaces root. For example, a `space create my-space` will create the directory `$SPACES_ROOT/my-space`.
+The SPACE name should be alphanumeric plus hyphens/underscores, no whitespace or path separators:
+`^[A-Za-z0-9][A-Za-z0-9_-]*$`.
+The space directory contains a `space.yaml` metadata file describing the space description and slug, for example:
+
+```yaml
+space: my-space
+```
+
+The `space.yaml` file is an indicator that the directory is a managed space. The `space.yaml` file doesn't have a pre-defined schema and can contain arbitrary metadata about the space.
+
+### Space Worktree-Add
+
+Add a repository worktree to an existing space.
+
+```text
+usage: space worktree-add [-h] --source-repo SOURCE_REPO [--name NAME] SPACE
+
+options:
+  -h, --help            show this help message and exit
+  --source-repo SOURCE_REPO
+                        path to the source repository
+  --name NAME           checkout directory name (default: source repo basename)
+```
+
+The new worktree will be parked in a detached state, pointing to the latest commit of the default repository branch.
+It requires a pre-existing SPACE to add the worktree to.
+The SOURCE_REPO should be a filesystem path to an existing Git repository.
+
+### Space Worktree-Clean
+
+Tidy up an existing worktree.
+
+```text
+usage: space worktree-clean [-h] --worktree WORKTREE [--prune-branches] SPACE
+
+options:
+  -h, --help            show this help message and exit
+  --worktree WORKTREE
+                        path to the worktree to clean
+  --prune-branches
+                        prune branches after verifying every commit is in the base
+```
+
+This command do not remove the worktree. It only clean it up as it was freshly created.
+Specifically, it check there are no uncommitted changes: if yes, it will abort the cleanup.
+If no uncommitted changes are found, it will proceed with the cleanup.
+Optionally, it will prune branches after verifying that every commit is in the base.
+At the end, the worktree will be left in a detached state, pointing to the latest commit of the default repository branch.
+
+### Space Delete
+
+```text
+usage: space delete [-h] [--force] SPACE
+
+
+options:
+  -h, --help            show this help message and exit
+  --force               discard dirty work and unique detached commits
+```
