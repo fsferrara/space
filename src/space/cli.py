@@ -1,6 +1,9 @@
 """CLI entry point: argparse setup and subcommand dispatch."""
 
 import argparse
+import sys
+
+from space import paths, space
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -30,5 +33,26 @@ def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
 
-    # Operation dispatch is wired in later tasks (2.1, 3.2, 4.1).
+    if args.command == "create":
+        return _create(args)
+
+    # Remaining subcommands (e.g. 'list', change task 4.1) are wired in
+    # later tasks.
     raise NotImplementedError(f"command '{args.command}' is not implemented yet")
+
+
+def _create(args: argparse.Namespace) -> int:
+    """Run the ``space create`` subcommand; returns the process exit code."""
+    try:
+        root = paths.resolve_spaces_root(args.spaces_root)
+        space.validate_space_name(args.name)
+        target = space.create_space(root, args.name)
+    except (ValueError, OSError) as exc:
+        # Expected failures (invalid name, existing space, filesystem
+        # problems) produce a one-line message on stderr, never a stack
+        # trace. FileExistsError (the "already exists" case) is an OSError.
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    print(target)
+    return 0

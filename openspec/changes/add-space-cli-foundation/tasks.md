@@ -12,7 +12,7 @@
 ## 3. Space create
 
 - [x] 3.1 Implement space name validation (`^[A-Za-z0-9][A-Za-z0-9_-]*$`) with a one-line validation error naming the allowed pattern; verify with unit tests for a valid name and for names with whitespace, path separators, and a leading hyphen.
-- [ ] 3.2 Implement `space create` logic: create the space directory under the resolved spaces root and write `space.yaml` with `space: <name>` as its first line; fail with an error and modify nothing if the target directory already exists; verify with unit tests covering the spec scenarios (successful creation, existing directory).
+- [x] 3.2 Implement `space create` logic: create the space directory under the resolved spaces root and write `space.yaml` with `space: <name>` as its first line; fail with an error and modify nothing if the target directory already exists; verify with unit tests covering the spec scenarios (successful creation, existing directory).
 
 ## 4. Space list
 
