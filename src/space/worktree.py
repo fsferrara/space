@@ -1,7 +1,60 @@
 """Worktree management: add, list, remove, and clean worktrees within a space."""
 
+import os
 import subprocess
 from pathlib import Path
+
+
+#: Prefix stripped from the ``git symbolic-ref refs/remotes/origin/HEAD``
+#: output to obtain the default branch name.
+_REMOTE_REF_PREFIX = "refs/remotes/origin/"
+
+#: Local branches tried, in order, when the repository has no remote default
+#: branch configured (``refs/remotes/origin/HEAD`` unset).
+_FALLBACK_BRANCHES = ("main", "master")
+
+
+def _run_git(repo_path: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    """Run a git command inside the given repository and return the result.
+
+    The command runs with an explicit argument list (never a shell); its
+    output is captured. This helper does not raise on a non-zero exit code:
+    callers that must distinguish "the command failed" from "the command
+    succeeded" check ``returncode`` themselves.
+
+    Raises:
+        OSError: If git could not be executed at all (e.g., the ``git``
+            binary is missing).
+    """
+    try:
+        return subprocess.run(
+            ["git", "-C", str(repo_path), *args],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError as exc:
+        raise OSError(f"could not execute git: {exc}") from exc
+
+
+def _git_error(args: tuple[str, ...], completed: subprocess.CompletedProcess[str]) -> str:
+    """Build a one-line error message from a failed git command."""
+    detail = (completed.stderr or completed.stdout or "").strip()
+    command = "git " + " ".join(args)
+    if detail:
+        return f"{command} failed: {detail}"
+    return f"{command} failed with exit code {completed.returncode}"
+
+
+def _is_git_repo(repo_path: Path) -> bool:
+    """Return True if the path is the root of a git repository.
+
+    Runs ``git rev-parse --git-dir`` scoped to the directory. The command
+    succeeds only when the path resolves to a git repository (a ``.git``
+    directory, a ``.git`` file for a linked worktree, or a bare repository).
+    """
+    completed = _run_git(repo_path, "rev-parse", "--git-dir")
+    return completed.returncode == 0
 
 
 def _detect_default_branch(repo_path: Path) -> str:
@@ -10,10 +63,50 @@ def _detect_default_branch(repo_path: Path) -> str:
     Uses ``git symbolic-ref refs/remotes/origin/HEAD`` to find the remote's
     default branch. Returns the branch name (e.g., ``main`` or ``master``).
 
+    When the remote default branch is not set (the repository has no
+    ``origin`` remote, or ``origin/HEAD`` was never established), the
+    detection falls back to the local branches ``main`` then ``master``,
+    preferring whichever exists. This matches the design's risk mitigation:
+    "fall back to a default branch name (e.g., ``main``), or fail with a
+    clear error."
+
     Raises:
         ValueError: If the default branch cannot be detected.
     """
-    raise NotImplementedError
+    completed = _run_git(repo_path, "symbolic-ref", "refs/remotes/origin/HEAD")
+    if completed.returncode == 0:
+        ref = completed.stdout.strip()
+        if ref.startswith(_REMOTE_REF_PREFIX):
+            branch = ref[len(_REMOTE_REF_PREFIX):]
+            if branch:
+                return branch
+
+    for candidate in _FALLBACK_BRANCHES:
+        probe = _run_git(repo_path, "show-ref", "--verify", "--quiet", f"refs/heads/{candidate}")
+        if probe.returncode == 0:
+            return candidate
+
+    raise ValueError(
+        f"cannot detect default branch in {repo_path}: no remote default branch "
+        "and no local 'main' or 'master' branch"
+    )
+
+
+def _resolve_branch_commit(repo_path: Path, branch: str) -> str:
+    """Resolve a branch name to the commit it points to.
+
+    Tries the local branch first, then the remote-tracking ref. Returns the
+    full commit hash.
+
+    Raises:
+        ValueError: If the branch does not exist in the repository.
+    """
+    for ref in (f"refs/heads/{branch}", f"refs/remotes/origin/{branch}"):
+        completed = _run_git(repo_path, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+        if completed.returncode == 0:
+            return completed.stdout.strip()
+
+    raise ValueError(f"branch {branch!r} does not exist in {repo_path}")
 
 
 def _discover_worktrees(space_path: Path) -> list[Path]:
@@ -51,7 +144,39 @@ def add_worktree(root: Path, space_name: str, source_repo: Path, worktree_name: 
             invalid.
         OSError: If the worktree cannot be created.
     """
-    raise NotImplementedError
+    source = Path(source_repo)
+
+    if not source.is_dir():
+        raise ValueError(f"source repository is not a directory: {source}")
+
+    if not _is_git_repo(source):
+        raise ValueError(f"source repository is not a git repository: {source}")
+
+    if worktree_name is None:
+        worktree_name = source.name
+        if worktree_name.endswith(".git"):
+            worktree_name = worktree_name[: -len(".git")]
+
+    if not worktree_name or worktree_name in (".", "..") or "/" in worktree_name or os.sep in worktree_name:
+        raise ValueError(f"invalid worktree name: {worktree_name!r}")
+
+    space_dir = root / space_name
+    if not space_dir.is_dir():
+        raise ValueError(f"space {space_name!r} does not exist")
+
+    target = space_dir / worktree_name
+    if target.exists():
+        raise FileExistsError(f"worktree directory already exists: {target}")
+
+    branch = _detect_default_branch(source)
+    commit = _resolve_branch_commit(source, branch)
+
+    target_arg = target if target.is_absolute() else Path.cwd() / target
+    completed = _run_git(source, "worktree", "add", "--detach", str(target_arg), commit)
+    if completed.returncode != 0:
+        raise OSError(_git_error(("worktree", "add", "--detach", str(target_arg), commit), completed))
+
+    return target
 
 
 def list_worktrees(root: Path, space_name: str) -> list[tuple[str, str, str]]:

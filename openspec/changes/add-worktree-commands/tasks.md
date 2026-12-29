@@ -7,9 +7,9 @@
 
 ## 2. Worktree addition
 
-- [ ] 2.1 Implement default branch detection (via `git symbolic-ref refs/remotes/origin/HEAD`) and verify the detection works for repos with and without a remote default branch
-- [ ] 2.2 Implement the `worktree-add` command (create a worktree from a source repo, parked in a detached state) and verify the command runs successfully
-- [ ] 2.3 Add tests for `worktree-add`: successful addition, custom name, invalid source repo, name collision
+- [x] 2.1 Implement default branch detection (via `git symbolic-ref refs/remotes/origin/HEAD`) and verify the detection works for repos with and without a remote default branch
+- [x] 2.2 Implement the `worktree-add` command (create a worktree from a source repo, parked in a detached state) and verify the command runs successfully
+- [x] 2.3 Add tests for `worktree-add`: successful addition, custom name, invalid source repo, name collision
 
 ## 3. Worktree listing
 
