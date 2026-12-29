@@ -2,8 +2,8 @@
 
 ## 1. Setup
 
-- [ ] 1.1 Create new module `src/space/worktree.py` and verify the module is importable
-- [ ] 1.2 Add worktree subcommands to the CLI parser in `src/space/cli.py` and verify the commands appear in `--help`
+- [x] 1.1 Create new module `src/space/worktree.py` and verify the module is importable
+- [x] 1.2 Add worktree subcommands to the CLI parser in `src/space/cli.py` and verify the commands appear in `--help`
 
 ## 2. Worktree addition
 

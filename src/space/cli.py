@@ -3,7 +3,7 @@
 import argparse
 import sys
 
-from space import paths, space
+from space import paths, space, worktree
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -26,6 +26,47 @@ def build_parser() -> argparse.ArgumentParser:
 
     subparsers.add_parser("list", help="list existing spaces")
 
+    worktree_add = subparsers.add_parser("worktree-add", help="add a repository worktree to an existing space")
+    worktree_add.add_argument("space", help="name of the space to add the worktree to")
+    worktree_add.add_argument(
+        "--source-repo",
+        metavar="PATH",
+        required=True,
+        help="path to the source repository",
+    )
+    worktree_add.add_argument(
+        "--name",
+        metavar="NAME",
+        default=None,
+        help="checkout directory name (default: source repo basename)",
+    )
+
+    worktree_list = subparsers.add_parser("worktree-list", help="list all worktrees in an existing space")
+    worktree_list.add_argument("space", help="name of the space to list worktrees from")
+
+    worktree_remove = subparsers.add_parser("worktree-remove", help="remove a repository worktree from an existing space")
+    worktree_remove.add_argument("space", help="name of the space to remove the worktree from")
+    worktree_remove.add_argument(
+        "--worktree",
+        metavar="PATH",
+        required=True,
+        help="path to the worktree to remove",
+    )
+
+    worktree_clean = subparsers.add_parser("worktree-clean", help="tidy up an existing worktree")
+    worktree_clean.add_argument("space", help="name of the space to clean the worktree in")
+    worktree_clean.add_argument(
+        "--worktree",
+        metavar="PATH",
+        required=True,
+        help="path to the worktree to clean",
+    )
+    worktree_clean.add_argument(
+        "--prune-branches",
+        action="store_true",
+        help="prune branches after verifying every commit is in the base",
+    )
+
     return parser
 
 
@@ -37,6 +78,14 @@ def main() -> int:
         return _create(args)
     if args.command == "list":
         return _list(args)
+    if args.command == "worktree-add":
+        return _worktree_add(args)
+    if args.command == "worktree-list":
+        return _worktree_list(args)
+    if args.command == "worktree-remove":
+        return _worktree_remove(args)
+    if args.command == "worktree-clean":
+        return _worktree_clean(args)
 
     raise NotImplementedError(f"command '{args.command}' is not implemented yet")
 
@@ -72,4 +121,55 @@ def _list(args: argparse.Namespace) -> int:
     for name, is_managed in entries:
         label = "managed" if is_managed else "unmanaged"
         print(f"{name} ({label})")
+    return 0
+
+
+def _worktree_add(args: argparse.Namespace) -> int:
+    """Run the ``space worktree-add`` subcommand; returns the process exit code."""
+    try:
+        root = paths.resolve_spaces_root(args.spaces_root)
+        target = worktree.add_worktree(root, args.space, args.source_repo, args.name)
+    except (ValueError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    print(target)
+    return 0
+
+
+def _worktree_list(args: argparse.Namespace) -> int:
+    """Run the ``space worktree-list`` subcommand; returns the process exit code."""
+    try:
+        root = paths.resolve_spaces_root(args.spaces_root)
+        entries = worktree.list_worktrees(root, args.space)
+    except OSError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    for name, branch, commit in entries:
+        print(f"{name} -> {branch} @ {commit}")
+    return 0
+
+
+def _worktree_remove(args: argparse.Namespace) -> int:
+    """Run the ``space worktree-remove`` subcommand; returns the process exit code."""
+    try:
+        root = paths.resolve_spaces_root(args.spaces_root)
+        worktree.remove_worktree(root, args.space, args.worktree)
+    except (ValueError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    return 0
+
+
+def _worktree_clean(args: argparse.Namespace) -> int:
+    """Run the ``space worktree-clean`` subcommand; returns the process exit code."""
+    try:
+        root = paths.resolve_spaces_root(args.spaces_root)
+        worktree.clean_worktree(root, args.space, args.worktree, args.prune_branches)
+    except (ValueError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
     return 0
