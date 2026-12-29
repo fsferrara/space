@@ -29,7 +29,7 @@
 
 ## 6. Integration
 
-- [ ] 6.1 Test the integration of all worktree commands and verify they work together (e.g., add a worktree, list it, clean it, remove it)
+- [x] 6.1 Test the integration of all worktree commands and verify they work together (e.g., add a worktree, list it, clean it, remove it)
 
 ## Workflow follow-up
 
