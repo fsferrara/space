@@ -23,9 +23,9 @@
 
 ## 5. Worktree cleaning
 
-- [ ] 5.1 Implement the `worktree-clean` command (tidy up a worktree, resetting it to its freshly created state) and verify the command runs successfully
-- [ ] 5.2 Implement the `--prune-branches` option (prune branches after verifying every commit is in the base) and verify the option works
-- [ ] 5.3 Add tests for `worktree-clean`: successful cleaning, abort due to uncommitted changes, prune branches
+- [x] 5.1 Implement the `worktree-clean` command (tidy up a worktree, resetting it to its freshly created state) and verify the command runs successfully
+- [x] 5.2 Implement the `--prune-branches` option (prune branches after verifying every commit is in the base) and verify the option works
+- [x] 5.3 Add tests for `worktree-clean`: successful cleaning, abort due to uncommitted changes, prune branches
 
 ## 6. Integration
 

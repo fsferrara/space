@@ -286,22 +286,126 @@ def remove_worktree(root: Path, space_name: str, worktree_path: Path) -> None:
         raise OSError(_git_error(("worktree", "remove", str(wt_path)), completed))
 
 
+def _list_local_branches(repo_path: Path) -> list[str]:
+    """Enumerate the local branches of the repository, sorted alphabetically.
+
+    Uses ``git for-each-ref`` scoped to ``refs/heads/`` so only local branches
+    are listed (remote-tracking refs and tags are ignored). Branch names with
+    embedded slashes (``feature/foo``) are reported in full.
+
+    Raises:
+        OSError: If the git command fails.
+    """
+    completed = _run_git(repo_path, "for-each-ref", "--format=%(refname:short)", "refs/heads/")
+    if completed.returncode != 0:
+        raise OSError(
+            _git_error(("for-each-ref", "--format=%(refname:short)", "refs/heads/"), completed)
+        )
+    return [line.strip() for line in completed.stdout.splitlines() if line.strip()]
+
+
+def _is_branch_in_base(repo_path: Path, branch: str, base: str) -> bool:
+    """Return True if every commit on ``branch`` is contained in ``base``.
+
+    A branch is "in the base" when its tip is an ancestor of (or equal to) the
+    base commit, i.e. ``git merge-base --is-ancestor <branch> <base>`` exits 0.
+    Such a branch carries no unique commits, so deleting it loses nothing.
+    """
+    completed = _run_git(repo_path, "merge-base", "--is-ancestor", branch, base)
+    return completed.returncode == 0
+
+
 def clean_worktree(root: Path, space_name: str, worktree_path: Path, prune_branches: bool = False) -> None:
     """Clean up a worktree, resetting it to its freshly created state.
 
-    Checks for uncommitted changes and aborts if any are found. Optionally
-    prunes branches after verifying every commit is in the base.
+    A freshly created worktree (see :func:`add_worktree`) is parked in a
+    detached state pointing to the latest commit of the default branch. This
+    function restores that state: it aborts if the worktree has uncommitted
+    changes, then resets the worktree to a detached HEAD at the default
+    branch's latest commit. With ``prune_branches`` it additionally deletes
+    local branches whose commits are all contained in the base, after
+    verifying that each such branch is in the base before deleting it.
+
+    The reset runs ``git checkout --detach <commit>`` with the worktree itself
+    as the repository context (``git -C <worktree_path>``), so the command
+    operates on the worktree's own HEAD and index. Branch detection and
+    resolution run against the same repository the worktree belongs to: since
+    refs are shared across all worktrees of a repository, running the existing
+    detection helpers with the worktree path as the repository context yields
+    the same default branch and tip as running them in the main checkout.
 
     Args:
         root: The spaces root directory.
         space_name: The name of the space to clean the worktree in.
         worktree_path: The path to the worktree to clean.
-        prune_branches: If True, prune branches after verifying every commit is
-            in the base.
+        prune_branches: If True, delete local branches whose commits are all
+            contained in the base (the default branch's latest commit), after
+            verifying each branch is in the base before deleting it. The
+            default branch itself and branches checked out in any worktree are
+            never deleted.
 
     Raises:
-        ValueError: If the worktree path is invalid or the worktree has
-            uncommitted changes.
-        OSError: If the worktree cannot be cleaned.
+        ValueError: If the space does not exist, the worktree path is invalid
+            (missing, not a directory, or not inside the space), or the
+            worktree has uncommitted changes.
+        OSError: If the worktree cannot be cleaned (e.g., a git command fails,
+            or a branch is checked out in a worktree and git refuses to delete
+            it).
     """
-    raise NotImplementedError
+    space_dir = root / space_name
+    if not space_dir.is_dir():
+        raise ValueError(f"space {space_name!r} does not exist")
+
+    wt_path = Path(worktree_path)
+    if not wt_path.is_absolute():
+        wt_path = Path.cwd() / wt_path
+
+    if not wt_path.exists():
+        raise ValueError(f"worktree {worktree_path} does not exist")
+
+    if not wt_path.is_dir():
+        raise ValueError(f"worktree path is not a directory: {worktree_path}")
+
+    # The worktree must be a first-level subdirectory of the space; reject
+    # paths outside the space so the reset cannot touch arbitrary directories.
+    try:
+        wt_path.relative_to(space_dir)
+    except ValueError:
+        raise ValueError(f"worktree path is not inside the space: {worktree_path}")
+
+    # Abort before touching anything if the worktree has uncommitted changes.
+    # ``git status --porcelain`` lists modified and untracked files; empty
+    # output means the working tree is clean.
+    status = _run_git(wt_path, "status", "--porcelain")
+    if status.returncode != 0:
+        raise OSError(_git_error(("status", "--porcelain"), status))
+    if status.stdout.strip():
+        raise ValueError(f"worktree has uncommitted changes: {wt_path}")
+
+    # The base is the latest commit of the default branch -- the same commit
+    # ``worktree-add`` parks a freshly created worktree on.
+    branch = _detect_default_branch(wt_path)
+    commit = _resolve_branch_commit(wt_path, branch)
+
+    # Reset the worktree to a detached state pointing at the base, exactly the
+    # freshly created state. The working tree is clean (checked above), so the
+    # checkout cannot lose any work.
+    completed = _run_git(wt_path, "checkout", "--detach", commit)
+    if completed.returncode != 0:
+        raise OSError(_git_error(("checkout", "--detach", commit), completed))
+
+    if not prune_branches:
+        return
+
+    # Delete local branches whose commits are all contained in the base. The
+    # default branch itself is never deleted, and branches checked out in any
+    # worktree are refused by git (surfaced as an error below).
+    for name in _list_local_branches(wt_path):
+        if name == branch:
+            continue
+        if not _is_branch_in_base(wt_path, name, commit):
+            # The branch carries commits not in the base; keep it.
+            continue
+        deleted = _run_git(wt_path, "branch", "-d", name)
+        if deleted.returncode != 0:
+            raise OSError(_git_error(("branch", "-d", name), deleted))
