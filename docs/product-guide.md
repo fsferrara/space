@@ -83,7 +83,9 @@ options:
 ```
 
 The new worktree will be parked in a detached state, pointing to the latest commit of the default repository branch.
-It requires a pre-existing SPACE to add the worktree to.
+
+It requires a pre-existing SPACE to add the worktree to. The worktree will be added as first-level subdirectory under the space directory. For example: `$SPACES_ROOT/my-space/my-worktree`.
+
 The SOURCE_REPO should be a filesystem path to an existing Git repository.
 
 ### Space Worktree-Clean
@@ -109,6 +111,8 @@ At the end, the worktree will be left in a detached state, pointing to the lates
 
 ### Space Delete
 
+Safely delete a space.
+
 ```text
 usage: space delete [-h] [--force] SPACE
 
@@ -117,3 +121,25 @@ options:
   -h, --help            show this help message and exit
   --force               discard dirty work and unique detached commits
 ```
+
+
+A space has in it the `space.yaml`, the worktrees folders (as first-level subdirectories), and
+other free-form folders/documents that are not part of any worktree.
+
+For example: 
+
+```
+$SPACES_ROOT/my-space/
+├── space.yaml
+├── my-worktree/
+├── free-form-file.txt
+└── free-form-folder/
+ └── free-form-file-in-folder.txt
+```
+
+Upon a delete request, there is a gatekeeping process to ensure that important data is not lost inadvertently. Precisely, the process will check for dirty worktrees and unique detached commits before proceeding with the deletion. In case any are found, the deletion will be aborted unless the `--force` flag is provided.
+
+When a space is deleted
+- the `space.yaml` will be deleted
+- the workstrees will be deleted
+- the free-form folders and files will be deleted
