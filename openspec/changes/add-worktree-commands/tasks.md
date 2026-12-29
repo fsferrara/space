@@ -18,8 +18,8 @@
 
 ## 4. Worktree removal
 
-- [ ] 4.1 Implement the `worktree-remove` command (remove a worktree from a space) and verify the command runs successfully
-- [ ] 4.2 Add tests for `worktree-remove`: successful removal, remove a non-existent worktree
+- [x] 4.1 Implement the `worktree-remove` command (remove a worktree from a space) and verify the command runs successfully
+- [x] 4.2 Add tests for `worktree-remove`: successful removal, remove a non-existent worktree
 
 ## 5. Worktree cleaning
 

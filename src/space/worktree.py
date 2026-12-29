@@ -239,7 +239,14 @@ def list_worktrees(root: Path, space_name: str) -> list[tuple[str, str, str]]:
 def remove_worktree(root: Path, space_name: str, worktree_path: Path) -> None:
     """Remove a worktree from the space.
 
-    Deletes the worktree directory and cleans up git's internal tracking.
+    Deletes the worktree directory and cleans up git's internal tracking
+    (the worktree's git metadata under the source repo's ``.git/worktrees``).
+
+    The git command runs with the worktree itself as the repository context
+    (``git -C <worktree_path> worktree remove <worktree_path>``). The space
+    directory is not a git repository, so the command cannot run from there;
+    the worktree's own ``.git`` gitfile provides the repository context that
+    ``git worktree remove`` needs.
 
     Args:
         root: The spaces root directory.
@@ -247,10 +254,36 @@ def remove_worktree(root: Path, space_name: str, worktree_path: Path) -> None:
         worktree_path: The path to the worktree to remove.
 
     Raises:
-        ValueError: If the worktree path is invalid.
-        OSError: If the worktree cannot be removed.
+        ValueError: If the space does not exist or the worktree path is
+            invalid (missing, not a directory, or not inside the space).
+        OSError: If the worktree cannot be removed (e.g., it has uncommitted
+            changes, which ``git worktree remove`` refuses without ``--force``).
     """
-    raise NotImplementedError
+    space_dir = root / space_name
+    if not space_dir.is_dir():
+        raise ValueError(f"space {space_name!r} does not exist")
+
+    wt_path = Path(worktree_path)
+    if not wt_path.is_absolute():
+        wt_path = Path.cwd() / wt_path
+
+    if not wt_path.exists():
+        raise ValueError(f"worktree {worktree_path} does not exist")
+
+    if not wt_path.is_dir():
+        raise ValueError(f"worktree path is not a directory: {worktree_path}")
+
+    # The worktree must be a first-level subdirectory of the space; reject
+    # paths outside the space so `git worktree remove` cannot delete
+    # arbitrary directories.
+    try:
+        wt_path.relative_to(space_dir)
+    except ValueError:
+        raise ValueError(f"worktree path is not inside the space: {worktree_path}")
+
+    completed = _run_git(wt_path, "worktree", "remove", str(wt_path))
+    if completed.returncode != 0:
+        raise OSError(_git_error(("worktree", "remove", str(wt_path)), completed))
 
 
 def clean_worktree(root: Path, space_name: str, worktree_path: Path, prune_branches: bool = False) -> None:
