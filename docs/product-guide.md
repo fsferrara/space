@@ -6,11 +6,11 @@ The idea is to define a structured way to manage git worktrees that is agent agn
 The `space` command has the following subcommands:
 
 ```text
-usage: space [-h] {create,clean,delete,list,worktree-add,worktree-remove,worktree-clean,worktree-list,version} ...
+usage: space [-h] <subcommand> ...
 
 Workspace space manager.
 
-positional arguments:
+Subcommands:
     create              create an empty space
     delete              tear a space down: remove its worktrees, then the space directory
     list                list all spaces under the spaces root
@@ -68,6 +68,19 @@ space: my-space
 
 The `space.yaml` file is an indicator that the directory is a managed space. The `space.yaml` file doesn't have a pre-defined schema and can contain arbitrary metadata about the space.
 
+### Space List
+
+List all spaces under the spaces root.
+
+```text
+usage: space list [-h]
+
+options:
+  -h, --help            show this help message and exit
+```
+
+It lists every direct child directory of the spaces root as a space, labeling each as managed (contains a `space.yaml` file) or unmanaged (does not). Files and hidden directories (names starting with `.`) are ignored.
+
 ### Space Worktree-Add
 
 Add a repository worktree to an existing space.
@@ -109,6 +122,34 @@ If no uncommitted changes are found, it will proceed with the cleanup.
 Optionally, it will prune branches after verifying that every commit is in the base.
 At the end, the worktree will be left in a detached state, pointing to the latest commit of the default repository branch.
 
+### Space Worktree-Remove
+
+Remove a repository worktree from an existing space.
+
+```text
+usage: space worktree-remove [-h] --worktree WORKTREE SPACE
+
+options:
+  -h, --help            show this help message and exit
+  --worktree WORKTREE
+                        path to the worktree to remove
+```
+
+It runs `git worktree remove` to delete the worktree and clean up git's metadata. The worktree directory is removed, and git's internal tracking of the worktree is cleaned up.
+
+### Space Worktree-List
+
+List all worktrees in an existing space.
+
+```text
+usage: space worktree-list [-h] SPACE
+
+options:
+  -h, --help            show this help message and exit
+```
+
+It lists each worktree directory under the space, showing its branch and commit info. For example: `my-worktree -> main @ abc123`.
+
 ### Space Delete
 
 Safely delete a space.
@@ -143,3 +184,16 @@ When a space is deleted
 - the `space.yaml` will be deleted
 - the workstrees will be deleted
 - the free-form folders and files will be deleted
+
+### Space Version
+
+Print the CLI version.
+
+```text
+usage: space version [-h]
+
+options:
+  -h, --help            show this help message and exit
+```
+
+It prints the version of the `space` CLI, read from the package metadata.
