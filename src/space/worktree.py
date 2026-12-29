@@ -112,14 +112,49 @@ def _resolve_branch_commit(repo_path: Path, branch: str) -> str:
 def _discover_worktrees(space_path: Path) -> list[Path]:
     """Discover worktree directories under the given space.
 
-    Returns a list of worktree paths under the space directory. Worktrees are
-    first-level subdirectories of the space, excluding hidden directories and
-    files.
-
-    Raises:
-        OSError: If the space directory cannot be read.
+    Returns the first-level subdirectories of the space that are git
+    worktrees, sorted alphabetically by name. A directory counts as a
+    worktree when its ``.git`` entry is a *file* -- the gitfile that
+    ``git worktree add`` writes, pointing at the main repository's git
+    directory. A standalone repository has a ``.git`` *directory* instead,
+    so it is not a worktree and is not listed. Hidden directories (names
+    starting with ``.``) and files are ignored.
     """
-    raise NotImplementedError
+    try:
+        children = sorted(space_path.iterdir(), key=lambda child: child.name)
+    except (FileNotFoundError, NotADirectoryError):
+        # The caller validates the space directory exists; this only happens
+        # if the directory is removed between validation and iteration.
+        return []
+
+    return [
+        child
+        for child in children
+        if child.is_dir() and not child.name.startswith(".") and (child / ".git").is_file()
+    ]
+
+
+def _current_branch(wt_path: Path) -> str:
+    """Return the branch the worktree is on, or ``"(detached)"`` when detached.
+
+    Uses ``git rev-parse --abbrev-ref HEAD``: on a detached HEAD this command
+    prints the literal ``HEAD``, which is mapped to ``(detached)``.
+    """
+    completed = _run_git(wt_path, "rev-parse", "--abbrev-ref", "HEAD")
+    if completed.returncode != 0:
+        raise OSError(_git_error(("rev-parse", "--abbrev-ref", "HEAD"), completed))
+    branch = completed.stdout.strip()
+    if branch == "HEAD":
+        return "(detached)"
+    return branch
+
+
+def _short_head_commit(wt_path: Path) -> str:
+    """Return the short hash of the worktree's HEAD commit."""
+    completed = _run_git(wt_path, "rev-parse", "--short", "HEAD")
+    if completed.returncode != 0:
+        raise OSError(_git_error(("rev-parse", "--short", "HEAD"), completed))
+    return completed.stdout.strip()
 
 
 def add_worktree(root: Path, space_name: str, source_repo: Path, worktree_name: str | None = None) -> Path:
@@ -188,9 +223,17 @@ def list_worktrees(root: Path, space_name: str) -> list[tuple[str, str, str]]:
     commit hash.
 
     Raises:
-        OSError: If the space directory cannot be read.
+        ValueError: If the space directory does not exist.
+        OSError: If the space directory cannot be read or git fails.
     """
-    raise NotImplementedError
+    space_dir = root / space_name
+    if not space_dir.is_dir():
+        raise ValueError(f"space {space_name!r} does not exist")
+
+    entries: list[tuple[str, str, str]] = []
+    for wt_dir in _discover_worktrees(space_dir):
+        entries.append((wt_dir.name, _current_branch(wt_dir), _short_head_commit(wt_dir)))
+    return entries
 
 
 def remove_worktree(root: Path, space_name: str, worktree_path: Path) -> None:

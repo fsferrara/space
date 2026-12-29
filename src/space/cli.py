@@ -142,7 +142,9 @@ def _worktree_list(args: argparse.Namespace) -> int:
     try:
         root = paths.resolve_spaces_root(args.spaces_root)
         entries = worktree.list_worktrees(root, args.space)
-    except OSError as exc:
+    except (ValueError, OSError) as exc:
+        # Expected failures (missing space, filesystem or git problems)
+        # produce a one-line message on stderr, never a stack trace.
         print(f"error: {exc}", file=sys.stderr)
         return 1
 

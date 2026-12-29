@@ -13,8 +13,8 @@
 
 ## 3. Worktree listing
 
-- [ ] 3.1 Implement the `worktree-list` command (list all worktrees in a space, showing branch and commit info) and verify the command runs successfully
-- [ ] 3.2 Add tests for `worktree-list`: list worktrees in a space, list worktrees in an empty space, detached worktree
+- [x] 3.1 Implement the `worktree-list` command (list all worktrees in a space, showing branch and commit info) and verify the command runs successfully
+- [x] 3.2 Add tests for `worktree-list`: list worktrees in a space, list worktrees in an empty space, detached worktree
 
 ## 4. Worktree removal
 
