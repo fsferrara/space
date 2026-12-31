@@ -236,6 +236,37 @@ def list_worktrees(root: Path, space_name: str) -> list[tuple[str, str, str]]:
     return entries
 
 
+def _resolve_worktree_path(space_dir: Path, worktree: str) -> Path:
+    """Resolve a worktree argument to an absolute path inside the space.
+
+    The argument can be either an absolute path or a worktree name. A name is
+    resolved against the space directory (``<spaces-root>/<space>/<name>``),
+    which is where worktrees live as first-level subdirectories.
+
+    Raises:
+        ValueError: If the resolved path does not exist, is not a directory,
+            or is not inside the space.
+    """
+    wt = Path(worktree)
+    if not wt.is_absolute():
+        wt = space_dir / worktree
+
+    if not wt.exists():
+        raise ValueError(f"worktree {worktree} does not exist")
+
+    if not wt.is_dir():
+        raise ValueError(f"worktree path is not a directory: {worktree}")
+
+    # The worktree must be a first-level subdirectory of the space; reject
+    # paths outside the space so the command cannot touch arbitrary directories.
+    try:
+        wt.relative_to(space_dir)
+    except ValueError:
+        raise ValueError(f"worktree path is not inside the space: {worktree}")
+
+    return wt
+
+
 def remove_worktree(root: Path, space_name: str, worktree_path: Path) -> None:
     """Remove a worktree from the space.
 
@@ -251,7 +282,7 @@ def remove_worktree(root: Path, space_name: str, worktree_path: Path) -> None:
     Args:
         root: The spaces root directory.
         space_name: The name of the space to remove the worktree from.
-        worktree_path: The path to the worktree to remove.
+        worktree_path: The path or name of the worktree to remove.
 
     Raises:
         ValueError: If the space does not exist or the worktree path is
@@ -263,23 +294,7 @@ def remove_worktree(root: Path, space_name: str, worktree_path: Path) -> None:
     if not space_dir.is_dir():
         raise ValueError(f"space {space_name!r} does not exist")
 
-    wt_path = Path(worktree_path)
-    if not wt_path.is_absolute():
-        wt_path = Path.cwd() / wt_path
-
-    if not wt_path.exists():
-        raise ValueError(f"worktree {worktree_path} does not exist")
-
-    if not wt_path.is_dir():
-        raise ValueError(f"worktree path is not a directory: {worktree_path}")
-
-    # The worktree must be a first-level subdirectory of the space; reject
-    # paths outside the space so `git worktree remove` cannot delete
-    # arbitrary directories.
-    try:
-        wt_path.relative_to(space_dir)
-    except ValueError:
-        raise ValueError(f"worktree path is not inside the space: {worktree_path}")
+    wt_path = _resolve_worktree_path(space_dir, worktree_path)
 
     completed = _run_git(wt_path, "worktree", "remove", str(wt_path))
     if completed.returncode != 0:
@@ -337,7 +352,7 @@ def clean_worktree(root: Path, space_name: str, worktree_path: Path, prune_branc
     Args:
         root: The spaces root directory.
         space_name: The name of the space to clean the worktree in.
-        worktree_path: The path to the worktree to clean.
+        worktree_path: The path or name of the worktree to clean.
         prune_branches: If True, delete local branches whose commits are all
             contained in the base (the default branch's latest commit), after
             verifying each branch is in the base before deleting it. The
@@ -356,22 +371,7 @@ def clean_worktree(root: Path, space_name: str, worktree_path: Path, prune_branc
     if not space_dir.is_dir():
         raise ValueError(f"space {space_name!r} does not exist")
 
-    wt_path = Path(worktree_path)
-    if not wt_path.is_absolute():
-        wt_path = Path.cwd() / wt_path
-
-    if not wt_path.exists():
-        raise ValueError(f"worktree {worktree_path} does not exist")
-
-    if not wt_path.is_dir():
-        raise ValueError(f"worktree path is not a directory: {worktree_path}")
-
-    # The worktree must be a first-level subdirectory of the space; reject
-    # paths outside the space so the reset cannot touch arbitrary directories.
-    try:
-        wt_path.relative_to(space_dir)
-    except ValueError:
-        raise ValueError(f"worktree path is not inside the space: {worktree_path}")
+    wt_path = _resolve_worktree_path(space_dir, worktree_path)
 
     # Abort before touching anything if the worktree has uncommitted changes.
     # ``git status --porcelain`` lists modified and untracked files; empty

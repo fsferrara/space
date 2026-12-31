@@ -213,3 +213,23 @@ def test_cli_worktree_clean_prune_branches(spaces_root, source_repo, monkeypatch
     # The 'merged' branch is deleted.
     branches = _git(source_repo, "branch", "--format=%(refname:short)").strip().splitlines()
     assert "merged" not in branches
+
+
+def test_clean_worktree_accepts_name(spaces_root, source_repo):
+    """A bare worktree name is resolved against the space directory."""
+    space.create_space(spaces_root, "my-space")
+    wt = spaces_root / "my-space" / "feature-wt"
+    _git(source_repo, "worktree", "add", "-b", "feature", str(wt))
+
+    # Pass the name only (not the full path); it resolves to <spaces-root>/my-space/feature-wt.
+    worktree.clean_worktree(spaces_root, "my-space", "feature-wt")
+
+    assert worktree._current_branch(wt) == "(detached)"
+
+
+def test_clean_worktree_nonexistent_name_fails(spaces_root, source_repo):
+    """A name that does not resolve to an existing worktree directory produces an error."""
+    space.create_space(spaces_root, "my-space")
+
+    with pytest.raises(ValueError, match="does not exist"):
+        worktree.clean_worktree(spaces_root, "my-space", "no-such-worktree")

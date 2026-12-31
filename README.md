@@ -142,12 +142,17 @@ Remove a worktree from a space: deletes the worktree directory and cleans up
 git's internal tracking (runs `git worktree remove`). The command does not
 force: a worktree with uncommitted changes is refused.
 
+`--worktree` accepts either an absolute path or a worktree name. A name is
+resolved against the space directory (`<spaces-root>/<space>/<name>`), since
+worktrees live as first-level subdirectories of a space.
+
 ```sh
 uv run space --spaces-root "$DEMO" worktree-remove my-space --worktree "$DEMO/my-space/source"
+uv run space --spaces-root "$DEMO" worktree-remove my-space --worktree source
 ```
 
-The command fails with an error and changes nothing if the worktree path does
-not exist or is not inside the space.
+The command fails with an error and changes nothing if the worktree does not
+exist or is not inside the space.
 
 ### `space worktree-clean SPACE --worktree PATH [--prune-branches]`
 
@@ -163,8 +168,12 @@ verifying every commit is in the base (the default branch's latest commit):
 branches whose tip is fully contained in the base are deleted; branches with
 commits not in the base are kept. The default branch itself is never deleted.
 
+`--worktree` accepts either an absolute path or a worktree name. A name is
+resolved against the space directory (`<spaces-root>/<space>/<name>`).
+
 ```sh
 uv run space --spaces-root "$DEMO" worktree-clean my-space --worktree "$DEMO/my-space/source"
+uv run space --spaces-root "$DEMO" worktree-clean my-space --worktree source
 uv run space --spaces-root "$DEMO" worktree-clean my-space --worktree "$DEMO/my-space/source" --prune-branches
 ```
 

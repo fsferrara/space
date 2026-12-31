@@ -51,12 +51,17 @@ The `space worktree-list` command SHALL list all worktrees in a space, showing b
 
 ### Requirement: Worktree removal
 
-The `space worktree-remove` command SHALL remove a worktree from a space, deleting the worktree directory and cleaning up git's internal tracking.
+The `space worktree-remove` command SHALL remove a worktree from a space, deleting the worktree directory and cleaning up git's internal tracking. The `--worktree` argument SHALL accept either an absolute path or a worktree name; a name SHALL be resolved against the space directory (`$SPACES_ROOT/<space>/<name>`).
 
 #### Scenario: Successful worktree removal
 
 - **WHEN** the user runs `space worktree-remove my-space --worktree /path/to/my-space/my-worktree`
 - **THEN** the CLI SHALL run `git worktree remove` to delete the worktree and clean up git's metadata
+
+#### Scenario: Remove a worktree by name
+
+- **WHEN** the user runs `space worktree-remove my-space --worktree my-worktree`
+- **THEN** the CLI SHALL resolve the name to `$SPACES_ROOT/my-space/my-worktree` and remove that worktree
 
 #### Scenario: Remove a non-existent worktree
 

@@ -188,3 +188,22 @@ def test_cli_worktree_remove_nonexistent_fails(spaces_root, monkeypatch, capsys)
     assert "error:" in err
     # Nothing was modified.
     assert (spaces_root / "my-space").is_dir()
+
+
+def test_remove_worktree_accepts_name(spaces_root, source_repo):
+    """A bare worktree name is resolved against the space directory."""
+    space.create_space(spaces_root, "my-space")
+    _git(source_repo, "worktree", "add", str(spaces_root / "my-space" / "feature-wt"))
+
+    # Pass the name only (not the full path); it resolves to <spaces-root>/my-space/feature-wt.
+    worktree.remove_worktree(spaces_root, "my-space", "feature-wt")
+
+    assert not (spaces_root / "my-space" / "feature-wt").exists()
+
+
+def test_remove_worktree_nonexistent_name_fails(spaces_root, source_repo):
+    """A name that does not resolve to an existing worktree directory produces an error."""
+    space.create_space(spaces_root, "my-space")
+
+    with pytest.raises(ValueError, match="does not exist"):
+        worktree.remove_worktree(spaces_root, "my-space", "no-such-worktree")

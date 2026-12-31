@@ -50,7 +50,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--worktree",
         metavar="PATH",
         required=True,
-        help="path to the worktree to remove",
+        help="path or name of the worktree to remove",
     )
 
     worktree_clean = subparsers.add_parser("worktree-clean", help="tidy up an existing worktree")
@@ -59,7 +59,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--worktree",
         metavar="PATH",
         required=True,
-        help="path to the worktree to clean",
+        help="path or name of the worktree to clean",
     )
     worktree_clean.add_argument(
         "--prune-branches",
