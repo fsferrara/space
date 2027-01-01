@@ -1,10 +1,11 @@
-"""Unit tests for space name validation, the deletion gate, and the teardown
-mechanism (change tasks 2.3, 3.3).
+"""Unit tests for space name validation, the deletion gate, the teardown
+mechanism, and the unmanaged-directory error handling (change tasks 2.3, 3.3,
+5.2).
 
 The name-validation tests use plain string arguments only; no filesystem
-access happens there. The gate-checking and teardown tests create real temporary
-git repositories under tmp_path and use a throwaway spaces root, so the real
-~/workspace/spaces is never touched.
+access happens there. The gate-checking, teardown, and error-handling tests use
+throwaway directories and temporary git repositories under tmp_path, so the
+real ~/workspace/spaces is never touched.
 """
 
 import shutil
@@ -413,3 +414,78 @@ def test_teardown_multiple_worktrees(spaces_root, source_repo):
     assert not wt1.exists()
     assert not wt2.exists()
     assert not (spaces_root / "my-space").exists()
+
+
+# ---------------------------------------------------------------------------
+# Unmanaged-directory error handling (change task 5.2)
+#
+# The tests below use throwaway directories under tmp_path, so the real
+# ~/workspace/spaces is never touched.
+# ---------------------------------------------------------------------------
+
+
+def test_validate_managed_space_recognizes_directory_with_metadata(spaces_root):
+    """A directory containing space.yaml is a managed space: validation passes."""
+    space.create_space(spaces_root, "my-space")
+
+    assert space.validate_managed_space(spaces_root, "my-space") is None
+
+
+def test_validate_managed_space_rejects_directory_without_metadata(spaces_root):
+    """A directory without space.yaml is reported as not a managed space."""
+    unmanaged = spaces_root / "plain-dir"
+    unmanaged.mkdir()
+
+    with pytest.raises(ValueError, match="is not a managed space"):
+        space.validate_managed_space(spaces_root, "plain-dir")
+
+
+def test_validate_managed_space_reports_missing_directory(spaces_root):
+    """A directory that does not exist produces a 'does not exist' error."""
+    with pytest.raises(ValueError, match="does not exist"):
+        space.validate_managed_space(spaces_root, "no-such-space")
+
+
+def test_validate_managed_space_error_message_is_one_line(spaces_root):
+    """The error message is a single line naming the space."""
+    unmanaged = spaces_root / "plain-dir"
+    unmanaged.mkdir()
+
+    with pytest.raises(ValueError) as excinfo:
+        space.validate_managed_space(spaces_root, "plain-dir")
+
+    message = str(excinfo.value)
+    assert message == "space 'plain-dir' is not a managed space"
+    assert "\n" not in message
+
+
+def test_validate_managed_space_leaves_unmanaged_directory_untouched(spaces_root):
+    """Failed validation removes nothing and creates nothing."""
+    unmanaged = spaces_root / "plain-dir"
+    unmanaged.mkdir()
+    (unmanaged / "notes.txt").write_text("notes\n", encoding="utf-8")
+
+    with pytest.raises(ValueError):
+        space.validate_managed_space(spaces_root, "plain-dir")
+
+    # The directory is untouched: its contents remain, and no space.yaml was
+    # created as a side effect.
+    assert unmanaged.is_dir()
+    assert (unmanaged / "notes.txt").read_text(encoding="utf-8") == "notes\n"
+    assert not (unmanaged / space.METADATA_FILE).exists()
+
+
+def test_validate_managed_space_missing_directory_creates_nothing(spaces_root):
+    """A failed validation for a missing space creates nothing under the root."""
+    with pytest.raises(ValueError):
+        space.validate_managed_space(spaces_root, "no-such-space")
+
+    assert list(spaces_root.iterdir()) == []
+
+
+def test_validate_managed_space_rejects_file_as_space(spaces_root):
+    """A path that is a file is not a space directory."""
+    (spaces_root / "plain-file").write_text("not a space\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="does not exist"):
+        space.validate_managed_space(spaces_root, "plain-file")

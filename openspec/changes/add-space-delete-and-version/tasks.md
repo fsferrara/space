@@ -26,8 +26,8 @@
 
 ## 5. Delete command - error handling
 
-- [ ] 5.1 Implement error handling for unmanaged directories (error if no `space.yaml`)
-- [ ] 5.2 Add unit tests for error handling in `tests/test_space.py`
+- [x] 5.1 Implement error handling for unmanaged directories (error if no `space.yaml`)
+- [x] 5.2 Add unit tests for error handling in `tests/test_space.py`
 
 ## 6. Integration testing
 
