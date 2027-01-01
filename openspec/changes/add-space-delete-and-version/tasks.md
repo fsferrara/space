@@ -20,9 +20,9 @@
 
 ## 4. Delete command - CLI integration
 
-- [ ] 4.1 Add `delete` subcommand to the CLI parser in `cli.py`
-- [ ] 4.2 Implement the `delete` command handler in `cli.py` (calls the gate checking and teardown logic)
-- [ ] 4.3 Add integration tests for the `delete` command in `tests/test_cli.py`
+- [x] 4.1 Add `delete` subcommand to the CLI parser in `cli.py`
+- [x] 4.2 Implement the `delete` command handler in `cli.py` (calls the gate checking and teardown logic)
+- [x] 4.3 Add integration tests for the `delete` command in `tests/test_cli.py`
 
 ## 5. Delete command - error handling
 

@@ -83,6 +83,23 @@ def list_spaces(root: Path) -> list[tuple[str, bool]]:
     ]
 
 
+def validate_managed_space(root: Path, space_name: str) -> None:
+    """Validate that ``<root>/<space_name>`` is a managed space.
+
+    A directory is a managed space when it exists and contains a ``space.yaml``
+    metadata file. Raises ``ValueError`` otherwise: a missing directory is
+    reported as ``does not exist``, and an existing directory without
+    ``space.yaml`` as ``is not a managed space``.
+
+    This only validates; nothing is created, modified, or removed.
+    """
+    space_dir = root / space_name
+    if not space_dir.is_dir():
+        raise ValueError(f"space {space_name!r} does not exist")
+    if not (space_dir / METADATA_FILE).is_file():
+        raise ValueError(f"space {space_name!r} is not a managed space")
+
+
 def _run_git(repo_path: Path, *args: str) -> subprocess.CompletedProcess[str]:
     """Run a git command inside the given repository and return the result.
 

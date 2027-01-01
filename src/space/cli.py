@@ -27,6 +27,16 @@ def build_parser() -> argparse.ArgumentParser:
 
     subparsers.add_parser("list", help="list existing spaces")
 
+    delete = subparsers.add_parser(
+        "delete", help="tear a space down: remove its worktrees, then the space directory"
+    )
+    delete.add_argument("space", help="name of the space to delete")
+    delete.add_argument(
+        "--force",
+        action="store_true",
+        help="discard dirty work and unique detached commits",
+    )
+
     subparsers.add_parser("version", help="print the CLI version")
 
     worktree_add = subparsers.add_parser("worktree-add", help="add a repository worktree to an existing space")
@@ -81,6 +91,8 @@ def main() -> int:
         return _create(args)
     if args.command == "list":
         return _list(args)
+    if args.command == "delete":
+        return _delete(args)
     if args.command == "version":
         return _version(args)
     if args.command == "worktree-add":
@@ -126,6 +138,29 @@ def _list(args: argparse.Namespace) -> int:
     for name, is_managed in entries:
         label = "managed" if is_managed else "unmanaged"
         print(f"{name} ({label})")
+    return 0
+
+
+def _delete(args: argparse.Namespace) -> int:
+    """Run the ``space delete`` subcommand; returns the process exit code."""
+    try:
+        root = paths.resolve_spaces_root(args.spaces_root)
+        space.validate_space_name(args.space)
+        space.validate_managed_space(root, args.space)
+        problems = space.check_space_gate(root, args.space)
+        if problems and not args.force:
+            # The gate found problems and --force was not given: abort with a
+            # one-line message per problem on stderr, removing nothing.
+            for problem in problems:
+                print(f"error: {problem}", file=sys.stderr)
+            return 1
+        space.teardown_space(root, args.space, force=args.force)
+    except (ValueError, OSError) as exc:
+        # Expected failures (unmanaged space, gate problems, filesystem or git
+        # problems) produce a one-line message on stderr, never a stack trace.
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
     return 0
 
 
