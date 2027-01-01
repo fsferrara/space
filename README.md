@@ -15,12 +15,25 @@ Runtime dependencies: none (Python standard library only). Git must be on
 - [uv](https://docs.astral.sh/uv/) for managing the project and its virtualenv
 - `git`
 
-## Try it
+## Install
 
-Run the CLI directly from the repo with `uv run`:
+Install the CLI as a standalone tool with uv:
 
 ```sh
-uv run space --help
+uv tool install .
+```
+
+uv places the `space` executable in its tool bin directory (`~/.local/bin` on
+macOS and Linux), which is on your `PATH`. After changing the code, re-run the
+install command to pick up the updates.
+
+If you'd rather not install, run the CLI directly from a checkout with
+`uv run` — see [Running without installing](#running-without-installing).
+
+## Try it
+
+```sh
+space --help
 ```
 
 To try the full flow without touching your real `~/workspace/spaces`, use a
@@ -38,19 +51,19 @@ git -C "$DEMO/source" add hello.txt
 git -C "$DEMO/source" commit -m initial --no-gpg-sign
 
 # Create a space, then add the repository as a worktree inside it.
-uv run space --spaces-root "$DEMO" create my-space
-uv run space --spaces-root "$DEMO" worktree-add my-space --source-repo "$DEMO/source"
+space --spaces-root "$DEMO" create my-space
+space --spaces-root "$DEMO" worktree-add my-space --source-repo "$DEMO/source"
 # $DEMO/my-space/source
 
 # List the worktrees in the space: <name> -> <branch> @ <commit>.
-uv run space --spaces-root "$DEMO" worktree-list my-space
+space --spaces-root "$DEMO" worktree-list my-space
 # source -> (detached) @ <commit>
 
 # Tidy the worktree up: reset it to its freshly created state.
-uv run space --spaces-root "$DEMO" worktree-clean my-space --worktree "$DEMO/my-space/source"
+space --spaces-root "$DEMO" worktree-clean my-space --worktree "$DEMO/my-space/source"
 
 # Remove the worktree from the space.
-uv run space --spaces-root "$DEMO" worktree-remove my-space --worktree "$DEMO/my-space/source"
+space --spaces-root "$DEMO" worktree-remove my-space --worktree "$DEMO/my-space/source"
 
 rm -rf "$DEMO"
 ```
@@ -74,7 +87,7 @@ The command fails with an error and changes nothing if the target directory
 already exists.
 
 ```sh
-uv run space --spaces-root "$DEMO" create feature-auth
+space --spaces-root "$DEMO" create feature-auth
 # /tmp/.../feature-auth
 ```
 
@@ -89,7 +102,7 @@ Each is labeled `(managed)` if it contains a `space.yaml` file, or
 with `.`) are ignored.
 
 ```sh
-uv run space --spaces-root "$DEMO" list
+space --spaces-root "$DEMO" list
 # alpha (managed)
 # feature-auth (managed)
 # old-notes (unmanaged)
@@ -111,10 +124,10 @@ set, detection falls back to a local `main`, then `master`, branch; if
 neither exists, the command fails with an error.
 
 ```sh
-uv run space --spaces-root "$DEMO" worktree-add my-space --source-repo "$DEMO/source"
+space --spaces-root "$DEMO" worktree-add my-space --source-repo "$DEMO/source"
 # $DEMO/my-space/source
 
-uv run space --spaces-root "$DEMO" worktree-add my-space --source-repo "$DEMO/source" --name trunk
+space --spaces-root "$DEMO" worktree-add my-space --source-repo "$DEMO/source" --name trunk
 # $DEMO/my-space/trunk
 ```
 
@@ -129,7 +142,7 @@ List all worktrees in a space, one line each, in the format
 `(detached)` as its branch.
 
 ```sh
-uv run space --spaces-root "$DEMO" worktree-list my-space
+space --spaces-root "$DEMO" worktree-list my-space
 # source -> (detached) @ abc1234
 # trunk -> feature @ def5678
 ```
@@ -147,8 +160,8 @@ resolved against the space directory (`<spaces-root>/<space>/<name>`), since
 worktrees live as first-level subdirectories of a space.
 
 ```sh
-uv run space --spaces-root "$DEMO" worktree-remove my-space --worktree "$DEMO/my-space/source"
-uv run space --spaces-root "$DEMO" worktree-remove my-space --worktree source
+space --spaces-root "$DEMO" worktree-remove my-space --worktree "$DEMO/my-space/source"
+space --spaces-root "$DEMO" worktree-remove my-space --worktree source
 ```
 
 The command fails with an error and changes nothing if the worktree does not
@@ -172,10 +185,22 @@ commits not in the base are kept. The default branch itself is never deleted.
 resolved against the space directory (`<spaces-root>/<space>/<name>`).
 
 ```sh
-uv run space --spaces-root "$DEMO" worktree-clean my-space --worktree "$DEMO/my-space/source"
-uv run space --spaces-root "$DEMO" worktree-clean my-space --worktree source
-uv run space --spaces-root "$DEMO" worktree-clean my-space --worktree "$DEMO/my-space/source" --prune-branches
+space --spaces-root "$DEMO" worktree-clean my-space --worktree "$DEMO/my-space/source"
+space --spaces-root "$DEMO" worktree-clean my-space --worktree source
+space --spaces-root "$DEMO" worktree-clean my-space --worktree "$DEMO/my-space/source" --prune-branches
 ```
+
+## Running without installing
+
+If you'd rather not install the tool, run it directly from a checkout with
+uv:
+
+```sh
+uv run space --help
+```
+
+Every command in this README works the same way prefixed with `uv run`
+(e.g. `uv run space --spaces-root "$DEMO" create my-space`).
 
 ## Running the tests
 
