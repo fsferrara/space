@@ -8,9 +8,9 @@
 
 ## 2. Delete command - gate checking
 
-- [ ] 2.1 Implement the gate checking logic in `space.py` (check for dirty worktrees and unique commits)
-- [ ] 2.2 Add helper functions to check for unique commits (not reachable from any branch, remote, or other worktree)
-- [ ] 2.3 Add unit tests for the gate checking logic in `tests/test_space.py`
+- [x] 2.1 Implement the gate checking logic in `space.py` (check for dirty worktrees and unique commits)
+- [x] 2.2 Add helper functions to check for unique commits (not reachable from any branch, remote, or other worktree)
+- [x] 2.3 Add unit tests for the gate checking logic in `tests/test_space.py`
 
 ## 3. Delete command - teardown mechanism
 
