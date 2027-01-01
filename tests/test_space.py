@@ -1,8 +1,9 @@
-"""Unit tests for space name validation and the deletion gate (change tasks 3.1, 2.3).
+"""Unit tests for space name validation, the deletion gate, and the teardown
+mechanism (change tasks 2.3, 3.3).
 
 The name-validation tests use plain string arguments only; no filesystem
-access happens there. The gate-checking tests create real temporary git
-repositories under tmp_path and use a throwaway spaces root, so the real
+access happens there. The gate-checking and teardown tests create real temporary
+git repositories under tmp_path and use a throwaway spaces root, so the real
 ~/workspace/spaces is never touched.
 """
 
@@ -300,3 +301,115 @@ def test_gate_reports_multiple_worktrees(spaces_root, source_repo):
     # Both worktrees are reported.
     assert any("wt1" in p and "uncommitted changes" in p for p in problems)
     assert any("wt2" in p and "unique commits" in p for p in problems)
+
+
+# ---------------------------------------------------------------------------
+# Teardown mechanism (change task 3.3)
+#
+# The tests below create real temporary git repositories under tmp_path and use
+# a throwaway spaces root, so the real ~/workspace/spaces is never touched.
+# ---------------------------------------------------------------------------
+
+
+def test_teardown_removes_worktree_directory(spaces_root, source_repo):
+    """A successful teardown removes the worktree directory and the space."""
+    space.create_space(spaces_root, "my-space")
+    wt = spaces_root / "my-space" / "wt"
+    _git(source_repo, "worktree", "add", "--detach", str(wt), "main")
+
+    space.teardown_space(spaces_root, "my-space")
+
+    assert not wt.exists()
+    assert not (spaces_root / "my-space").exists()
+
+
+def test_teardown_cleans_git_metadata(spaces_root, source_repo):
+    """A successful teardown cleans up git's internal worktree tracking."""
+    space.create_space(spaces_root, "my-space")
+    wt = spaces_root / "my-space" / "wt"
+    _git(source_repo, "worktree", "add", "--detach", str(wt), "main")
+
+    space.teardown_space(spaces_root, "my-space")
+
+    # The worktree no longer appears in the source repo's worktree list.
+    assert str(wt) not in _git(source_repo, "worktree", "list")
+    # The worktree's git metadata under the source repo is gone.
+    assert not (source_repo / ".git" / "worktrees" / "wt").exists()
+
+
+def test_teardown_removes_metadata_file_and_free_form_files(spaces_root, source_repo):
+    """A successful teardown removes space.yaml and any free-form content."""
+    space.create_space(spaces_root, "my-space")
+    wt = spaces_root / "my-space" / "wt"
+    _git(source_repo, "worktree", "add", "--detach", str(wt), "main")
+    (spaces_root / "my-space" / "notes.txt").write_text("notes\n", encoding="utf-8")
+
+    space.teardown_space(spaces_root, "my-space")
+
+    assert not (spaces_root / "my-space" / "space.yaml").exists()
+    assert not (spaces_root / "my-space" / "notes.txt").exists()
+    assert not (spaces_root / "my-space").exists()
+
+
+def test_teardown_with_no_worktrees_removes_space(spaces_root):
+    """A space with no worktrees is removed entirely."""
+    space.create_space(spaces_root, "my-space")
+
+    space.teardown_space(spaces_root, "my-space")
+
+    assert not (spaces_root / "my-space").exists()
+
+
+def test_teardown_force_removes_dirty_worktree(spaces_root, source_repo):
+    """With force, a dirty worktree is removed (git worktree remove --force)."""
+    space.create_space(spaces_root, "my-space")
+    wt = spaces_root / "my-space" / "wt"
+    _git(source_repo, "worktree", "add", "--detach", str(wt), "main")
+    (wt / "file.txt").write_text("modified\n", encoding="utf-8")
+
+    space.teardown_space(spaces_root, "my-space", force=True)
+
+    assert not wt.exists()
+    assert not (spaces_root / "my-space").exists()
+
+
+def test_teardown_falls_back_to_rmtree_when_source_repo_gone(spaces_root, source_repo):
+    """When the source repo is gone, the worktree directory is rmtree'd.
+
+    The worktree's ``.git`` gitfile points at the (now deleted) source repo, so
+    ``git worktree remove`` cannot run; the teardown falls back to recursive
+    deletion of the worktree directory, then removes the space directory.
+    """
+    space.create_space(spaces_root, "my-space")
+    wt = spaces_root / "my-space" / "wt"
+    _git(source_repo, "worktree", "add", "--detach", str(wt), "main")
+
+    # Delete the source repo, so the gitfile points at a nonexistent path.
+    shutil.rmtree(source_repo)
+
+    space.teardown_space(spaces_root, "my-space")
+
+    # The worktree directory and the space directory are both gone (fallback).
+    assert not wt.exists()
+    assert not (spaces_root / "my-space").exists()
+
+
+def test_teardown_nonexistent_space_raises(spaces_root):
+    """A missing space directory produces a one-line ValueError."""
+    with pytest.raises(ValueError, match="does not exist"):
+        space.teardown_space(spaces_root, "no-such-space")
+
+
+def test_teardown_multiple_worktrees(spaces_root, source_repo):
+    """All worktrees under the space are removed."""
+    space.create_space(spaces_root, "my-space")
+    wt1 = spaces_root / "my-space" / "wt1"
+    wt2 = spaces_root / "my-space" / "wt2"
+    _git(source_repo, "worktree", "add", "--detach", str(wt1), "main")
+    _git(source_repo, "worktree", "add", "--detach", str(wt2), "main")
+
+    space.teardown_space(spaces_root, "my-space")
+
+    assert not wt1.exists()
+    assert not wt2.exists()
+    assert not (spaces_root / "my-space").exists()

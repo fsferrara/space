@@ -14,9 +14,9 @@
 
 ## 3. Delete command - teardown mechanism
 
-- [ ] 3.1 Implement the teardown mechanism in `space.py` (git worktree remove per worktree, then rmtree)
-- [ ] 3.2 Add fallback logic for when the source repo is gone (rmtree the worktree directory)
-- [ ] 3.3 Add unit tests for the teardown mechanism in `tests/test_space.py`
+- [x] 3.1 Implement the teardown mechanism in `space.py` (git worktree remove per worktree, then rmtree)
+- [x] 3.2 Add fallback logic for when the source repo is gone (rmtree the worktree directory)
+- [x] 3.3 Add unit tests for the teardown mechanism in `tests/test_space.py`
 
 ## 4. Delete command - CLI integration
 

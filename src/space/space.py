@@ -1,6 +1,7 @@
-"""Space operations: name validation, creation, listing, gate checking, and space.yaml handling."""
+"""Space operations: name validation, creation, listing, gate checking, teardown, and space.yaml handling."""
 
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -278,3 +279,68 @@ def check_space_gate(root: Path, space_name: str) -> list[str]:
             problems.append(f"worktree {name!r} has unique commits")
 
     return problems
+
+
+def _remove_worktree_directory(wt_path: Path, force: bool) -> None:
+    """Remove a single worktree directory, cleaning up git metadata when possible.
+
+    Runs ``git worktree remove`` with the worktree itself as the repository
+    context (``git -C <worktree_path> worktree remove <worktree_path>``), so the
+    command removes the worktree directory and cleans up the git metadata (the
+    ``.git/worktrees/<name>`` entry inside the source repository).
+
+    When the command fails -- most importantly when the source repository is
+    gone, so the ``.git`` gitfile points at a nonexistent path and git cannot
+    reach the repository to update its metadata -- falls back to recursive
+    deletion of the worktree directory. The source repository's metadata becomes
+    orphaned and is cleaned up later via ``git worktree prune``.
+
+    Args:
+        wt_path: The path of the worktree directory to remove.
+        force: When True, ``--force`` is passed to ``git worktree remove`` so a
+            dirty worktree does not block the removal.
+    """
+    args: list[str] = ["worktree", "remove"]
+    if force:
+        args.append("--force")
+    args.append(str(wt_path))
+
+    completed = _run_git(wt_path, *args)
+    if completed.returncode == 0:
+        return
+
+    # ``git worktree remove`` failed (e.g. the source repository is gone, so the
+    # .git gitfile points at a nonexistent path and git cannot run at all). Fall
+    # back to recursive deletion of the worktree directory.
+    shutil.rmtree(wt_path)
+
+
+def teardown_space(root: Path, space_name: str, force: bool = False) -> None:
+    """Tear a space down: remove its worktrees, then the space directory.
+
+    Discovers the worktrees under the space and removes each one (via
+    ``git worktree remove``, falling back to recursive deletion when the source
+    repository is gone), then removes the space directory itself (``space.yaml``,
+    free-form files/folders, and any leftovers).
+
+    When ``force`` is True, ``--force`` is passed to ``git worktree remove`` so a
+    dirty worktree does not block the teardown. This mirrors the ``--force`` flag
+    of ``space delete``.
+
+    Args:
+        root: The spaces root directory.
+        space_name: The name of the space to tear down.
+        force: When True, passed through to ``git worktree remove``.
+
+    Raises:
+        ValueError: If the space directory does not exist.
+        OSError: If the space directory cannot be removed.
+    """
+    space_dir = root / space_name
+    if not space_dir.is_dir():
+        raise ValueError(f"space {space_name!r} does not exist")
+
+    for wt_path in _discover_worktrees(space_dir):
+        _remove_worktree_directory(wt_path, force)
+
+    shutil.rmtree(space_dir)
