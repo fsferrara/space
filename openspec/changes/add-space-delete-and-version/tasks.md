@@ -31,6 +31,6 @@
 
 ## 6. Integration testing
 
-- [ ] 6.1 Add integration tests for the `delete` command (end-to-end tests)
-- [ ] 6.2 Verify the `delete` command works with `--force` flag
-- [ ] 6.3 Verify the `delete` command aborts when gate is triggered
+- [x] 6.1 Add integration tests for the `delete` command (end-to-end tests)
+- [x] 6.2 Verify the `delete` command works with `--force` flag
+- [x] 6.3 Verify the `delete` command aborts when gate is triggered
