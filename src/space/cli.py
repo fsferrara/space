@@ -1,6 +1,7 @@
 """CLI entry point: argparse setup and subcommand dispatch."""
 
 import argparse
+import importlib.metadata
 import sys
 
 from space import paths, space, worktree
@@ -25,6 +26,8 @@ def build_parser() -> argparse.ArgumentParser:
     create.add_argument("name", help="name of the space to create")
 
     subparsers.add_parser("list", help="list existing spaces")
+
+    subparsers.add_parser("version", help="print the CLI version")
 
     worktree_add = subparsers.add_parser("worktree-add", help="add a repository worktree to an existing space")
     worktree_add.add_argument("space", help="name of the space to add the worktree to")
@@ -78,6 +81,8 @@ def main() -> int:
         return _create(args)
     if args.command == "list":
         return _list(args)
+    if args.command == "version":
+        return _version(args)
     if args.command == "worktree-add":
         return _worktree_add(args)
     if args.command == "worktree-list":
@@ -121,6 +126,12 @@ def _list(args: argparse.Namespace) -> int:
     for name, is_managed in entries:
         label = "managed" if is_managed else "unmanaged"
         print(f"{name} ({label})")
+    return 0
+
+
+def _version(args: argparse.Namespace) -> int:
+    """Run the ``space version`` subcommand; returns the process exit code."""
+    print(importlib.metadata.version("space"))
     return 0
 
 

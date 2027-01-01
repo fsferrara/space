@@ -2,9 +2,9 @@
 
 ## 1. Version command
 
-- [ ] 1.1 Add `version` subcommand to the CLI parser in `cli.py`
-- [ ] 1.2 Implement the `version` command handler in `cli.py` using `importlib.metadata.version("space")`
-- [ ] 1.3 Add unit tests for the `version` command in `tests/test_cli.py`
+- [x] 1.1 Add `version` subcommand to the CLI parser in `cli.py`
+- [x] 1.2 Implement the `version` command handler in `cli.py` using `importlib.metadata.version("space")`
+- [x] 1.3 Add unit tests for the `version` command in `tests/test_cli.py`
 
 ## 2. Delete command - gate checking
 
